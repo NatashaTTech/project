@@ -108,6 +108,12 @@ class EmailService {
     console.log('Subject:', subject);
     console.log('Email service configured:', this.isConfigured);
     
+    // Check if emails are disabled
+    if (process.env.DISABLE_EMAILS === 'true') {
+      console.log('Emails are disabled by DISABLE_EMAILS environment variable, skipping email send');
+      return true; // Return true to indicate "success" without actually sending
+    }
+    
     if (!this.isConfigured || !this.transporter) {
       console.warn('Email service not configured, skipping email send');
       return false;

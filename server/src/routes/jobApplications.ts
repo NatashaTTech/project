@@ -198,6 +198,26 @@ router.post('/', authenticateToken, async (req: AuthRequest, res) => {
     const applicationData = req.body;
     const db = database.getDb();
     
+    // Get user information to check role
+    const userId = req.user!.id;
+    const user = await db.collection('users').findOne({ _id: new ObjectId(userId) });
+    
+    if (!user) {
+      return res.status(404).json({ data: null, error: 'User not found' });
+    }
+    
+    // Check if user has a profile with role information
+    const profile = await db.collection('profiles').findOne({ user_id: userId });
+    
+    if (!profile) {
+      return res.status(400).json({ data: null, error: 'Profile not found. Complete your profile first.' });
+    }
+    
+    // Prevent contractors from applying to jobs
+    if (profile.role === 'contractor') {
+      return res.status(403).json({ data: null, error: 'Contractors cannot apply to jobs. You can only post jobs.' });
+    }
+    
     // Check if application already exists
     const existingApplication = await db.collection('job_applications').findOne({
       job_circle_id: applicationData.job_circle_id,

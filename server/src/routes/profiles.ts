@@ -114,6 +114,11 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res) => {
     const updates = req.body;
     const db = database.getDb();
     
+    // Validate ObjectId format
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ data: null, error: 'Invalid profile ID format' });
+    }
+    
     const result = await db.collection('profiles').updateOne(
       { _id: new ObjectId(id) },
       { $set: updates }
@@ -143,6 +148,13 @@ router.post('/:id/upload-image', authenticateToken, upload.single('profileImage'
     
     if (!file) {
       return res.status(400).json({ data: null, error: 'No image file provided' });
+    }
+    
+    // Validate ObjectId format
+    if (!ObjectId.isValid(id)) {
+      // Clean up uploaded file if ID is invalid
+      fs.unlinkSync(file.path);
+      return res.status(400).json({ data: null, error: 'Invalid profile ID format' });
     }
     
     const db = database.getDb();
