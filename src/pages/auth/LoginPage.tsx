@@ -43,10 +43,16 @@ const LoginPage = () => {
           }
         });
         
-        const profile = profileResponse.ok ? await profileResponse.json() : null;
+        const profileResult = profileResponse.ok ? await profileResponse.json() : null;
+        const profile = profileResult?.data;
+        
+        console.log('Profile fetch result:', profileResult);
+        console.log('Profile data:', profile);
         
         const userRole = profile?.role || 'laborer';
         const userName = profile?.name || '';
+        
+        console.log('Setting user with role:', userRole, 'name:', userName);
         
         setUser({
           id: data.user.id,

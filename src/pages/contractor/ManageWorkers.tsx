@@ -35,32 +35,44 @@ const ManageWorkers = () => {
     const fetchJobDetails = async () => {
       setLoadingJob(true);
       try {
-        // Fetch job circle
-        const { data: jobData, error: jobError } = await supabase
-          .from('job_circles')
-          .select('*')
-          .eq('id', jobId)
-          .eq('contractor_id', user.id)
-          .single();
-          
-        if (jobError) throw jobError;
+        const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+        const token = localStorage.getItem('WorkCircle_token');
         
-        if (!jobData) {
+        // Fetch job circle
+        const jobResponse = await fetch(`${API_BASE_URL}/job-circles/${jobId}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        if (!jobResponse.ok) {
+          throw new Error('Failed to fetch job details');
+        }
+        
+        const jobResult = await jobResponse.json();
+        const jobData = jobResult.data;
+        
+        if (!jobData || jobData.contractor_id !== user.id) {
           throw new Error('Job not found or you do not have permission to view it');
         }
         
         setJobCircle(jobData);
         
-        // Fetch applications for this job
-        const { data: appData, error: appError } = await supabase
-          .from('job_applications')
-          .select(`
-            *,
-            laborer:profiles(id, name, skills, rating)
-          `)
-          .eq('job_circle_id', jobId);
-          
-        if (appError) throw appError;
+        // Fetch applications for this job with laborer profiles
+        const appResponse = await fetch(`${API_BASE_URL}/job-applications?job_circle_id=${jobId}&include_laborer=true`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        if (!appResponse.ok) {
+          throw new Error('Failed to fetch applications');
+        }
+        
+        const appResult = await appResponse.json();
+        const appData = appResult.data || [];
         
         setApplications(appData as JobApplication[]);
         
@@ -108,8 +120,8 @@ const ManageWorkers = () => {
     }
   };
   
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
+  const formatDate = (dateInput: string | Date) => {
+    const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
     return date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',

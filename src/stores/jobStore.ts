@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-// Jobs will be handled via direct API calls
 import type { Database } from '../lib/database.types';
 
 type JobCircle = Database['public']['Tables']['job_circles']['Row'];
@@ -33,13 +32,24 @@ export const useJobStore = create<JobState>((set, get) => ({
   createJobCircle: async (jobData) => {
     set({ loading: true, error: null });
     try {
-      const { data, error } = await supabase
-        .from('job_circles')
-        .insert([{ ...jobData, status: 'open' }])
-        .select()
-        .single();
-        
-      if (error) throw error;
+      const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+      const token = localStorage.getItem('WorkCircle_token');
+      
+      const response = await fetch(`${API_BASE_URL}/job-circles`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ ...jobData, status: 'open' })
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to create job circle');
+      }
+      
+      const result = await response.json();
+      const data = result.data;
       
       set((state) => ({
         myJobCircles: [...state.myJobCircles, data],
@@ -59,15 +69,22 @@ export const useJobStore = create<JobState>((set, get) => ({
   fetchContractorJobs: async (contractorId) => {
     set({ loading: true, error: null });
     try {
-      const { data, error } = await supabase
-        .from('job_circles')
-        .select()
-        .eq('contractor_id', contractorId)
-        .order('created_at', { ascending: false });
-        
-      if (error) throw error;
+      const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+      const token = localStorage.getItem('WorkCircle_token');
       
-      set({ myJobCircles: data, loading: false });
+      const response = await fetch(`${API_BASE_URL}/job-circles?contractor_id=${contractorId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch contractor jobs');
+      }
+      
+      const result = await response.json();
+      set({ myJobCircles: result.data || [], loading: false });
     } catch (error) {
       set({ 
         error: error instanceof Error ? error.message : 'An unknown error occurred', 
@@ -79,12 +96,21 @@ export const useJobStore = create<JobState>((set, get) => ({
   updateJobCircle: async (id, updates) => {
     set({ loading: true, error: null });
     try {
-      const { error } = await supabase
-        .from('job_circles')
-        .update(updates)
-        .eq('id', id);
-        
-      if (error) throw error;
+      const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+      const token = localStorage.getItem('WorkCircle_token');
+      
+      const response = await fetch(`${API_BASE_URL}/job-circles/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(updates)
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to update job circle');
+      }
       
       set((state) => ({
         myJobCircles: state.myJobCircles.map(job => 
@@ -103,13 +129,45 @@ export const useJobStore = create<JobState>((set, get) => ({
   selectWorker: async (jobId, laborerId) => {
     set({ loading: true, error: null });
     try {
-      const { error } = await supabase
-        .from('job_applications')
-        .update({ status: 'selected' })
-        .eq('job_circle_id', jobId)
-        .eq('laborer_id', laborerId);
-        
-      if (error) throw error;
+      const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+      const token = localStorage.getItem('WorkCircle_token');
+      
+      // First, find the application to get its ID
+      const findResponse = await fetch(`${API_BASE_URL}/job-applications?job_circle_id=${jobId}&laborer_id=${laborerId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!findResponse.ok) {
+        throw new Error('Failed to find application');
+      }
+      
+      const findResult = await findResponse.json();
+      const applications = findResult.data || [];
+      
+      if (applications.length === 0) {
+        throw new Error('Application not found');
+      }
+      
+      const application = applications[0];
+      
+      // Now update the application status
+      const updateResponse = await fetch(`${API_BASE_URL}/job-applications/${application.id}`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          status: 'selected'
+        })
+      });
+      
+      if (!updateResponse.ok) {
+        throw new Error('Failed to select worker');
+      }
       
       set({ loading: false });
     } catch (error) {
@@ -123,15 +181,22 @@ export const useJobStore = create<JobState>((set, get) => ({
   fetchAvailableJobs: async () => {
     set({ loading: true, error: null });
     try {
-      const { data, error } = await supabase
-        .from('job_circles')
-        .select()
-        .eq('status', 'open')
-        .order('created_at', { ascending: false });
-        
-      if (error) throw error;
+      const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+      const token = localStorage.getItem('WorkCircle_token');
       
-      set({ jobCircles: data, loading: false });
+      const response = await fetch(`${API_BASE_URL}/job-circles?status=open`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch jobs');
+      }
+      
+      const result = await response.json();
+      set({ jobCircles: result.data || [], loading: false });
     } catch (error) {
       set({ 
         error: error instanceof Error ? error.message : 'An unknown error occurred', 
@@ -143,16 +208,26 @@ export const useJobStore = create<JobState>((set, get) => ({
   applyToJob: async (jobId, laborerId, note) => {
     set({ loading: true, error: null });
     try {
-      const { error } = await supabase
-        .from('job_applications')
-        .insert([{ 
-          job_circle_id: jobId, 
+      const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+      const token = localStorage.getItem('WorkCircle_token');
+      
+      const response = await fetch(`${API_BASE_URL}/job-applications`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          job_circle_id: jobId,
           laborer_id: laborerId,
           status: 'pending',
           note: note || null
-        }]);
-        
-      if (error) throw error;
+        })
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to apply to job');
+      }
       
       set({ loading: false });
     } catch (error) {
@@ -166,18 +241,23 @@ export const useJobStore = create<JobState>((set, get) => ({
   fetchLaborerApplications: async (laborerId) => {
     set({ loading: true, error: null });
     try {
-      const { data, error } = await supabase
-        .from('job_applications')
-        .select(`
-          *,
-          job_circle:job_circles(*)
-        `)
-        .eq('laborer_id', laborerId);
-        
-      if (error) throw error;
+      const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+      const token = localStorage.getItem('WorkCircle_token');
       
+      const response = await fetch(`${API_BASE_URL}/job-applications?laborer_id=${laborerId}&include_job_circle=true`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch applications');
+      }
+      
+      const result = await response.json();
       set({ loading: false });
-      return data;
+      return result.data || [];
     } catch (error) {
       set({ 
         error: error instanceof Error ? error.message : 'An unknown error occurred', 
@@ -190,12 +270,20 @@ export const useJobStore = create<JobState>((set, get) => ({
   confirmJob: async (applicationId) => {
     set({ loading: true, error: null });
     try {
-      const { error } = await supabase
-        .from('job_applications')
-        .update({ status: 'confirmed' })
-        .eq('id', applicationId);
-        
-      if (error) throw error;
+      const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+      const token = localStorage.getItem('WorkCircle_token');
+      
+      const response = await fetch(`${API_BASE_URL}/job-applications/${applicationId}/confirm`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to confirm job');
+      }
       
       set({ loading: false });
     } catch (error) {

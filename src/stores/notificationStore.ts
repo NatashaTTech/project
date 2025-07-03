@@ -57,13 +57,22 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
 
   fetchUnreadCount: async () => {
     try {
+      const token = localStorage.getItem('WorkCircle_token');
+      if (!token) return; // Don't attempt to fetch without a token
+      
       const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/notifications/count`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('WorkCircle_token')}`,
+          'Authorization': `Bearer ${token}`,
         },
       });
       
-      if (!response.ok) return;
+      if (!response.ok) {
+        // Stop attempting to fetch if unauthorized
+        if (response.status === 401 || response.status === 403) {
+          return;
+        }
+        return;
+      }
       
       const result = await response.json();
       if (result.data?.count !== undefined) {

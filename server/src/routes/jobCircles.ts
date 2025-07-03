@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import { database } from '../config/database';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { JobCircle } from '../models/User';
+import { emailService } from '../services/emailService';
 
 const router = express.Router();
 
@@ -182,6 +183,13 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res) => {
     const updates = req.body;
     const db = database.getDb();
     
+    // Get the current job circle before updating
+    const currentJobCircle = await db.collection('job_circles').findOne({ _id: new ObjectId(id) });
+    
+    if (!currentJobCircle) {
+      return res.status(404).json({ data: null, error: 'Job circle not found' });
+    }
+    
     const result = await db.collection('job_circles').updateOne(
       { _id: new ObjectId(id) },
       { $set: updates }
@@ -192,6 +200,65 @@ router.put('/:id', authenticateToken, async (req: AuthRequest, res) => {
     }
     
     const updatedJobCircle = await db.collection('job_circles').findOne({ _id: new ObjectId(id) });
+    
+    // Check if the job was just filled (status changed to 'filled')
+    if (updates.status === 'filled' && currentJobCircle.status !== 'filled' && updatedJobCircle) {
+      try {
+        // Get all selected workers for this job with their profiles
+        const selectedApplications = await db.collection('job_applications').aggregate([
+          { $match: { job_circle_id: id, status: { $in: ['selected', 'confirmed'] } } },
+          {
+            $lookup: {
+              from: 'profiles',
+              localField: 'laborer_id',
+              foreignField: 'user_id',
+              as: 'laborer_profile'
+            }
+          },
+          {
+            $unwind: {
+              path: '$laborer_profile',
+              preserveNullAndEmptyArrays: true
+            }
+          }
+        ]).toArray();
+        
+        // Get contractor profile and email
+        const contractorProfile = await db.collection('profiles').findOne({ user_id: updatedJobCircle.contractor_id });
+        const contractorEmail = await emailService.getUserEmail(updatedJobCircle.contractor_id);
+        
+        if (contractorEmail && contractorProfile && selectedApplications.length > 0) {
+          // Format worker data for the email
+          const selectedWorkers = selectedApplications.map(app => ({
+            name: app.laborer_profile?.name || 'Worker',
+            phone: app.laborer_profile?.phone || undefined,
+            skills: app.laborer_profile?.skills || undefined
+          }));
+          
+          // Format start date
+          const startDate = new Date(updatedJobCircle.start_date).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          });
+          
+          // Send job filled notification email
+          await emailService.sendJobFilledEmail(
+            contractorEmail,
+            contractorProfile.name || 'Contractor',
+            updatedJobCircle.title,
+            updatedJobCircle.description,
+            updatedJobCircle.address,
+            startDate,
+            updatedJobCircle.hourly_rate,
+            selectedWorkers
+          );
+        }
+      } catch (emailError) {
+        console.error('Failed to send job filled notification:', emailError);
+        // Don't fail the update if email fails
+      }
+    }
     
     res.json({
       data: formatResponse(updatedJobCircle),

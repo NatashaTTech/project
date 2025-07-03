@@ -36,6 +36,21 @@ interface WorkerSelectedEmailData {
   dashboardUrl: string;
 }
 
+interface JobFilledEmailData {
+  contractorName: string;
+  jobTitle: string;
+  jobDescription: string;
+  jobAddress: string;
+  startDate: string;
+  hourlyRate: number;
+  selectedWorkers: Array<{
+    name: string;
+    phone?: string;
+    skills?: string[];
+  }>;
+  dashboardUrl: string;
+}
+
 class EmailService {
   private transporter: nodemailer.Transporter | null = null;
   private isConfigured: boolean = false;
@@ -193,6 +208,83 @@ class EmailService {
     `;
   }
 
+  // Email template for job filled notification
+  private generateJobFilledEmail(data: JobFilledEmailData): string {
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Job Circle Filled - WorkCircle</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #2563eb; color: white; padding: 20px; text-align: center; }
+          .content { padding: 30px 20px; background: #f0fdf4; }
+          .job-details { background: white; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #2563eb; }
+          .worker-list { background: white; padding: 20px; border-radius: 8px; margin: 20px 0; }
+          .worker-item { padding: 15px; border-bottom: 1px solid #e5e7eb; }
+          .worker-item:last-child { border-bottom: none; }
+          .button { display: inline-block; background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; }
+          .footer { text-align: center; padding: 20px; color: #666; font-size: 14px; }
+          .success { background: #dcfce7; padding: 15px; border-radius: 6px; border: 1px solid #16a34a; margin: 15px 0; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>🎉 Job Circle Complete!</h1>
+            <h2>Your Crew Has Been Assembled</h2>
+          </div>
+          
+          <div class="content">
+            <p>Hi ${data.contractorName},</p>
+            
+            <div class="success">
+              <p><strong>Great news!</strong> Your job circle has been filled with qualified workers ready to get started.</p>
+            </div>
+            
+            <div class="job-details">
+              <h3>${data.jobTitle}</h3>
+              <p><strong>Description:</strong> ${data.jobDescription}</p>
+              <p><strong>Location:</strong> ${data.jobAddress}</p>
+              <p><strong>Start Date:</strong> ${data.startDate}</p>
+              <p><strong>Pay Rate:</strong> $${data.hourlyRate}/hour</p>
+            </div>
+            
+            <div class="worker-list">
+              <h3>Your Selected Workers (${data.selectedWorkers.length}):</h3>
+              ${data.selectedWorkers.map(worker => `
+                <div class="worker-item">
+                  <h4 style="margin: 0 0 8px 0; color: #2563eb;">${worker.name}</h4>
+                  ${worker.phone ? `<p style="margin: 4px 0;"><strong>Phone:</strong> ${worker.phone}</p>` : ''}
+                  ${worker.skills && worker.skills.length > 0 ? `<p style="margin: 4px 0;"><strong>Skills:</strong> ${worker.skills.join(', ')}</p>` : ''}
+                </div>
+              `).join('')}
+            </div>
+            
+            <div style="background: #fef3c7; padding: 15px; border-radius: 6px; border: 1px solid #f59e0b; margin: 15px 0;">
+              <p><strong>📞 Next Steps:</strong></p>
+              <ul style="margin: 8px 0;">
+                <li>Contact your workers to confirm details</li>
+                <li>Share any additional project information</li>
+                <li>Confirm the meeting location and time</li>
+              </ul>
+            </div>
+            
+            <a href="${data.dashboardUrl}" class="button">Manage Your Job</a>
+          </div>
+          
+          <div class="footer">
+            <p>Best regards,<br>The WorkCircle Team</p>
+            <p>Your workers have been notified and should confirm their participation soon.</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+  }
+
   // Email template for worker selection
   private generateWorkerSelectedEmail(data: WorkerSelectedEmailData): string {
     return `
@@ -308,6 +400,38 @@ class EmailService {
     const subject = `🎉 You've been selected for "${jobTitle}"!`;
 
     return this.sendEmail(workerEmail, subject, html);
+  }
+
+  // Send job filled notification to contractor with all selected workers
+  async sendJobFilledEmail(
+    contractorEmail: string,
+    contractorName: string,
+    jobTitle: string,
+    jobDescription: string,
+    jobAddress: string,
+    startDate: string,
+    hourlyRate: number,
+    selectedWorkers: Array<{
+      name: string;
+      phone?: string;
+      skills?: string[];
+    }>
+  ): Promise<boolean> {
+    const data: JobFilledEmailData = {
+      contractorName,
+      jobTitle,
+      jobDescription,
+      jobAddress,
+      startDate,
+      hourlyRate,
+      selectedWorkers,
+      dashboardUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/contractor`
+    };
+
+    const html = this.generateJobFilledEmail(data);
+    const subject = `🎉 Job Circle Complete: "${jobTitle}" is fully staffed!`;
+
+    return this.sendEmail(contractorEmail, subject, html);
   }
 
   // Helper method to get user email from database

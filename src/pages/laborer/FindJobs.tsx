@@ -92,14 +92,19 @@ const FindJobs = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Find Job Circles</h1>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {user?.role === 'contractor' ? 'Browse Job Circles' : 'Find Job Circles'}
+          </h1>
           <p className="mt-1 text-gray-600">
-            Browse available jobs and join the circles you're interested in
+            {user?.role === 'contractor' 
+              ? 'View available jobs posted by other contractors'
+              : 'Browse available jobs and join the circles you\'re interested in'
+            }
           </p>
         </div>
         <div className="mt-4 sm:mt-0">
           <Link
-            to="/laborer"
+            to={user?.role === 'contractor' ? '/contractor' : '/laborer'}
             className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors"
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -252,7 +257,7 @@ const FindJobs = () => {
                     
                     <p className="mt-3 text-sm text-gray-600 line-clamp-3">{job.description}</p>
                     
-                    {!appliedJobs[job.id] && (
+                    {user?.role === 'laborer' && !appliedJobs[job.id] && (
                       <div className="mt-4">
                         <label htmlFor={`note-${job.id}`} className="block text-sm font-medium text-gray-700 mb-1">
                           Add a note to your application (optional)
@@ -270,7 +275,12 @@ const FindJobs = () => {
                   </div>
                   
                   <div className="flex-shrink-0 flex flex-col items-center space-y-3 md:pt-2">
-                    {appliedJobs[job.id] ? (
+                    {user?.role === 'contractor' ? (
+                      <div className="bg-gray-100 text-gray-600 font-medium px-4 py-2 rounded-md flex items-center">
+                        <Eye className="h-5 w-5 mr-1" />
+                        View Only
+                      </div>
+                    ) : appliedJobs[job.id] ? (
                       <div className="bg-success-light text-success font-semibold px-4 py-2 rounded-md flex items-center">
                         <UserPlus className="h-5 w-5 mr-1" />
                         Applied

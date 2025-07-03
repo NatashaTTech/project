@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import LoadingSpinner from '../shared/LoadingSpinner';
@@ -12,6 +12,7 @@ interface ProtectedRouteProps {
 const ProtectedRoute = ({ children, role, requireCompleteProfile = true }: ProtectedRouteProps) => {
   const { user, isAuthenticated, loading, profileComplete, checkProfileCompletion } = useAuthStore();
   const location = useLocation();
+  const [showProfileWarning, setShowProfileWarning] = useState(false);
 
   // Check profile completion when user is authenticated
   useEffect(() => {
@@ -38,6 +39,11 @@ const ProtectedRoute = ({ children, role, requireCompleteProfile = true }: Prote
 
   // Redirect to profile setup if profile is incomplete (unless we're already on profile setup)
   if (requireCompleteProfile && !profileComplete && location.pathname !== '/profile/setup') {
+    // Show a brief flash message before redirecting
+    if (!showProfileWarning) {
+      setShowProfileWarning(true);
+      setTimeout(() => setShowProfileWarning(false), 100);
+    }
     return <Navigate to="/profile/setup" replace />;
   }
 

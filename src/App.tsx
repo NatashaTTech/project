@@ -36,8 +36,11 @@ function App() {
           }
         })
         .then(response => response.ok ? response.json() : null)
-        .then(profile => {
-          if (profile) {
+        .then(result => {
+          console.log('App.tsx profile fetch result:', result);
+          if (result && result.data) {
+            const profile = result.data;
+            console.log('App.tsx setting user with role:', profile.role, 'name:', profile.name);
             setUser({
               id: session.user.id,
               email: session.user.email || '',

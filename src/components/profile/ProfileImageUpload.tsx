@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Camera, Upload, X, AlertCircle } from 'lucide-react';
 
 interface ProfileImageUploadProps {
@@ -6,18 +6,29 @@ interface ProfileImageUploadProps {
   onImageUpload: (file: File) => Promise<void>;
   loading?: boolean;
   className?: string;
+  onUploadSuccess?: () => void;
+  editable?: boolean;
 }
 
 const ProfileImageUpload = ({ 
   currentImageUrl, 
   onImageUpload, 
   loading = false,
-  className = ""
+  className = "",
+  onUploadSuccess,
+  editable = true
 }: ProfileImageUploadProps) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Clear preview when currentImageUrl changes (after successful upload)
+  useEffect(() => {
+    if (currentImageUrl && previewUrl) {
+      setPreviewUrl(null);
+    }
+  }, [currentImageUrl]);
 
   const validateFile = (file: File): string | null => {
     // Check file type
@@ -94,9 +105,13 @@ const ProfileImageUpload = ({
     if (previewUrl) return previewUrl;
     if (currentImageUrl) {
       // Handle both relative and absolute URLs
-      return currentImageUrl.startsWith('http') 
+      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+      // Remove /api from base URL for static file serving
+      const staticBaseUrl = baseUrl.replace('/api', '');
+      const fullUrl = currentImageUrl.startsWith('http') 
         ? currentImageUrl 
-        : `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}${currentImageUrl}`;
+        : `${staticBaseUrl}${currentImageUrl}`;
+      return fullUrl;
     }
     return null;
   };
@@ -122,7 +137,7 @@ const ProfileImageUpload = ({
               alt="Profile"
               className="w-full h-full object-cover rounded-full"
             />
-            {!loading && (
+            {!loading && editable && (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -131,7 +146,7 @@ const ProfileImageUpload = ({
                 <Camera className="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
               </button>
             )}
-            {previewUrl && (
+            {previewUrl && editable && (
               <button
                 type="button"
                 onClick={clearPreview}
@@ -141,7 +156,7 @@ const ProfileImageUpload = ({
               </button>
             )}
           </div>
-        ) : (
+        ) : editable ? (
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -152,6 +167,11 @@ const ProfileImageUpload = ({
             <span className="text-sm font-medium">Upload Photo</span>
             <span className="text-xs text-gray-400">or drag & drop</span>
           </button>
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
+            <Upload className="w-8 h-8 mb-2" />
+            <span className="text-sm font-medium">No Photo</span>
+          </div>
         )}
         
         {loading && (
@@ -176,9 +196,11 @@ const ProfileImageUpload = ({
         </div>
       )}
 
-      <p className="mt-2 text-xs text-gray-500 text-center">
-        Max size: 5MB. Formats: JPEG, PNG, GIF, WebP
-      </p>
+      {editable && (
+        <p className="mt-2 text-xs text-gray-500 text-center">
+          Max size: 5MB. Formats: JPEG, PNG, GIF, WebP
+        </p>
+      )}
     </div>
   );
 };

@@ -52,7 +52,8 @@ const ProfileSetup = () => {
         
         let existingProfile = null;
         if (response.ok) {
-          existingProfile = await response.json();
+          const result = await response.json();
+          existingProfile = result.data;
         } else if (response.status !== 404) {
           throw new Error('Failed to fetch profile');
         }
@@ -114,6 +115,43 @@ const ProfileSetup = () => {
     }));
   };
 
+  const getCompletionStatus = () => {
+    if (!user) return { completed: 0, total: 0, missing: [] };
+    
+    const requiredFields = ['name', 'phone', 'address', 'bio'];
+    const missing: string[] = [];
+    let completed = 0;
+    
+    requiredFields.forEach(field => {
+      const value = formData[field as keyof typeof formData];
+      if (value && value.toString().trim()) {
+        completed++;
+      } else {
+        missing.push(field.charAt(0).toUpperCase() + field.slice(1));
+      }
+    });
+    
+    let total = requiredFields.length;
+    
+    if (user.role === 'contractor') {
+      total++;
+      if (formData.company_name && formData.company_name.trim()) {
+        completed++;
+      } else {
+        missing.push('Company name');
+      }
+    } else if (user.role === 'laborer') {
+      total++;
+      if (formData.skills.length > 0) {
+        completed++;
+      } else {
+        missing.push('At least one skill');
+      }
+    }
+    
+    return { completed, total, missing };
+  };
+
   const validateForm = () => {
     if (!user) return false;
 
@@ -165,7 +203,7 @@ const ProfileSetup = () => {
       const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
       const token = localStorage.getItem('WorkCircle_token');
       
-      if (profile) {
+      if (profile?.id) {
         // Update existing profile
         const response = await fetch(`${API_BASE_URL}/profiles/${profile.id}`, {
           method: 'PUT',
@@ -176,7 +214,10 @@ const ProfileSetup = () => {
           body: JSON.stringify(profileData)
         });
         
-        if (!response.ok) throw new Error('Failed to update profile');
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to update profile');
+        }
       } else {
         // Create new profile
         const response = await fetch(`${API_BASE_URL}/profiles`, {
@@ -188,7 +229,10 @@ const ProfileSetup = () => {
           body: JSON.stringify({ ...profileData, user_id: user.id })
         });
         
-        if (!response.ok) throw new Error('Failed to create profile');
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to create profile');
+        }
       }
 
       // Update profile completion status
@@ -278,6 +322,57 @@ const ProfileSetup = () => {
           </div>
 
           <div className="px-6 py-8">
+            {/* Progress Indicator */}
+            {(() => {
+              const { completed, total, missing } = getCompletionStatus();
+              const isComplete = completed === total;
+              const progressPercentage = (completed / total) * 100;
+              
+              return (
+                <div className="mb-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-gray-700">Profile Completion</span>
+                    <span className="text-sm text-gray-500">{completed}/{total} fields</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mb-3">
+                    <div 
+                      className={`h-2 rounded-full transition-all duration-300 ${
+                        isComplete ? 'bg-green-500' : 'bg-primary'
+                      }`}
+                      style={{ width: `${progressPercentage}%` }}
+                    />
+                  </div>
+                  
+                  {!isComplete && missing.length > 0 && (
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
+                      <div className="flex items-start">
+                        <AlertCircle className="h-4 w-4 text-yellow-500 mt-0.5 mr-2 flex-shrink-0" />
+                        <div>
+                          <p className="text-sm font-medium text-yellow-800">
+                            Complete your profile to access the dashboard
+                          </p>
+                          <p className="text-sm text-yellow-700 mt-1">
+                            Missing: {missing.join(', ')}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {isComplete && (
+                    <div className="bg-green-50 border border-green-200 rounded-md p-3">
+                      <div className="flex items-center">
+                        <Check className="h-4 w-4 text-green-500 mr-2" />
+                        <p className="text-sm font-medium text-green-800">
+                          Profile complete! Submit to continue to your dashboard.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             {error && (
               <div className="mb-6 rounded-md bg-error-light p-4">
                 <div className="flex items-center">
@@ -493,23 +588,39 @@ const ProfileSetup = () => {
               </div>
 
               <div className="pt-6 border-t border-gray-200">
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="w-full flex justify-center items-center px-4 py-3 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors disabled:opacity-70"
-                >
-                  {saving ? (
-                    <>
-                      <LoadingSpinner size="small" className="mr-2" />
-                      Saving Profile...
-                    </>
-                  ) : (
-                    <>
-                      <Check className="mr-2 h-4 w-4" />
-                      Complete Profile & Continue
-                    </>
-                  )}
-                </button>
+                {(() => {
+                  const { completed, total } = getCompletionStatus();
+                  const isComplete = completed === total;
+                  
+                  return (
+                    <button
+                      type="submit"
+                      disabled={saving || !isComplete}
+                      className={`w-full flex justify-center items-center px-4 py-3 border border-transparent rounded-md shadow-sm text-sm font-medium text-white transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary ${
+                        isComplete && !saving
+                          ? 'bg-primary hover:bg-primary-dark'
+                          : 'bg-gray-400 cursor-not-allowed'
+                      }`}
+                    >
+                      {saving ? (
+                        <>
+                          <LoadingSpinner size="small" className="mr-2" />
+                          Saving Profile...
+                        </>
+                      ) : isComplete ? (
+                        <>
+                          <Check className="mr-2 h-4 w-4" />
+                          Complete Profile & Continue
+                        </>
+                      ) : (
+                        <>
+                          <AlertCircle className="mr-2 h-4 w-4" />
+                          Complete Required Fields ({completed}/{total})
+                        </>
+                      )}
+                    </button>
+                  );
+                })()}
               </div>
             </form>
           </div>

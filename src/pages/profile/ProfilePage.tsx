@@ -49,7 +49,8 @@ const ProfilePage = () => {
         
         if (!response.ok) throw new Error('Failed to fetch profile');
         
-        const data = await response.json();
+        const result = await response.json();
+        const data = result.data;
         setProfile(data);
         setFormData({
           name: data.name || '',
@@ -264,6 +265,7 @@ const ProfilePage = () => {
                     currentImageUrl={profile.profile_image_url}
                     onImageUpload={handleImageUpload}
                     loading={uploadingImage}
+                    editable={false}
                   />
                 </div>
                 
@@ -359,6 +361,7 @@ const ProfilePage = () => {
                   currentImageUrl={profile.profile_image_url}
                   onImageUpload={handleImageUpload}
                   loading={uploadingImage}
+                  editable={true}
                 />
               </div>
               

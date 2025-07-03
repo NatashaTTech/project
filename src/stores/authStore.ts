@@ -48,7 +48,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return false;
       }
       
-      const profile = await response.json();
+      const result = await response.json();
+      const profile = result.data;
       
       if (!profile) {
         set({ profileComplete: false });
@@ -76,7 +77,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           profile.skills.length > 0
         );
       }
-      
       set({ profileComplete: isComplete });
       return isComplete;
     } catch (error) {
